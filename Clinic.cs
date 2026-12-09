@@ -71,7 +71,7 @@ namespace kr3linq
         {
             if (!optionsBuilder.IsConfigured)
             {
-                string connectionString = "Host=localhost;Port=5432;Database=clinic_db;Username=postgres;Password=;";
+                string connectionString = "Host=localhost;Port=5432;Database=clinic_db;Username=postgres;Password=mariastets19;";
                 optionsBuilder.UseNpgsql(connectionString);
             }
         }
