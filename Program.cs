@@ -114,7 +114,7 @@ static List<string> PatientsVisits(ClinicContext db)
             p.Name,
             p.BirthYear,
             Dates = db.Appointments
-                .Where(a => a.PatientId == p.Id) 
+                .Where(a => a.PatientId == p.Id)
                 .Select(a => a.AppointmentDate)
                 .ToList()
         })
@@ -132,67 +132,39 @@ foreach (var patient in patientVisits)
     Console.WriteLine(patient);
 }
 
-// Статистика по місяцях
-static List<string> mouthlystats (ClinicContext db)
+static string GetExpensiveVisitsSummary(ClinicContext db, decimal minPrice)
 {
-    var appointments = db.Appointments
-        .Select(a => new
-        {
-            a.AppointmentDate,
-            a.Cost
-        })
+    var visits = (from a in db.Appointments
+                  join d in db.Doctors on a.DoctorId equals d.Id
+                  join p in db.Patients on a.PatientId equals p.Id
+                  where a.Cost != null && a.Cost > minPrice
+                  orderby a.AppointmentDate
+                  select new
+                  {
+                      DoctorName = d.Name,
+                      PatientName = p.Name,
+                      a.AppointmentDate,
+                      Cost = a.Cost!.Value
+                  })
+                 .ToList();
+
+    if (visits.Count == 0)
+    {
+        return $"Візитів дорожчих за {minPrice} немає";
+    }
+
+    decimal totalSum = visits.Sum(v => v.Cost);
+
+    var items = visits
+        .Select(v => $"{v.AppointmentDate:yyyy-MM-dd HH:mm} — {v.DoctorName} / {v.PatientName} ({v.Cost})")
         .ToList();
 
-    return appointments
-        .GroupBy(a => new { a.AppointmentDate.Year, a.AppointmentDate.Month })
-        .Select(g => new
-        {
-            g.Key.Year,
-            g.Key.Month,
-            AppointmentsCount = g.Count(),
-            TotalCost = g.Sum(x => x.Cost ?? 0m)
-        })
-        .OrderByDescending(x => x.TotalCost)
-        .ThenByDescending(x => x.Year)
-        .ThenByDescending(x => x.Month)
-        .Select(x => $"{x.Year}-{x.Month:D2} | прийомів: {x.AppointmentsCount} | сума: {x.TotalCost}")
-        .ToList();
+    items.Add($"Сума: {totalSum}");
+
+    return string.Join("; ", items);
 }
 
-static List<string> GetPatientsBySpecialtyCombo(
-    ClinicContext db,
-    string therapistSpecialty = "терапевт",
-    string surgeonSpecialty = "хірург",
-    string ophthalmologistSpecialty = "офтальмолог")
-{
-    var visitedSpecialties =
-        from a in db.Appointments
-        join d in db.Doctors on a.DoctorId equals d.Id
-        select new
-        {
-            a.PatientId,
-            d.Specialty
-        };
-
-    var matchingPatientIds = db.Patients
-        .Select(p => p.Id)
-        .Where(pid =>
-            visitedSpecialties.Any(v => v.PatientId == pid && v.Specialty == therapistSpecialty) &&
-            visitedSpecialties.Any(v => v.PatientId == pid && v.Specialty == surgeonSpecialty) &&
-            !visitedSpecialties.Any(v => v.PatientId == pid && v.Specialty == ophthalmologistSpecialty))
-        .ToList();
-
-    return db.Patients
-        .Where(p => matchingPatientIds.Contains(p.Id))
-        .OrderBy(p => p.Name)
-        .ThenBy(p => p.BirthYear)
-        .Select(p => $"{p.Name} ({p.BirthYear})")
-        .ToList();
-}
-
-var comboPatients = GetPatientsBySpecialtyCombo(db);
-Console.WriteLine("Пацієнти (терапевт + хірург, але не офтальмолог):");
-foreach (var p in comboPatients)
-{
-    Console.WriteLine(" - " + p);
-}
+decimal minPrice = 500m;
+string expensiveSummary = GetExpensiveVisitsSummary(db, minPrice);
+Console.WriteLine($"Візити дорожчі за {minPrice}:");
+Console.WriteLine(expensiveSummary);
