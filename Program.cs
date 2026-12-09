@@ -27,7 +27,31 @@ List<string> DoctorSpeciality (ClinicContext db, string specialty)
         })
         .OrderBy(x => x.PatientCount)
         .ThenBy(x => x.Name)
-        .Select(x => $"{x.Name} — пацієнтів: {x.PatientCount}")
+        .Select(x => $"{x.Name} - {x.PatientCount} пацієнтів")
         .ToList();
 }
+static Dictionary<string, int> BirthPatient(ClinicContext db, short minBirthYear)
+{
+    var items = db.Patients
+        .Where(p => p.BirthYear > minBirthYear)
+        .Select(p => new
+        {
+            p.Name,
+            p.BirthYear,
+            Count = db.Appointments.Count(a => a.PatientId == p.Id)
+        })
+        .ToList();
 
+    return items
+        .GroupBy(x => $"{x.Name} ({x.BirthYear})")
+        .ToDictionary(g => g.Key, g => g.Sum(x => x.Count));
+}
+
+
+short minBirthYear = 1996;
+
+Dictionary<string, int> patientsVisits = BirthPatient(db, minBirthYear);
+foreach (var pair in patientsVisits)
+{
+    Console.WriteLine($"{pair.Key}: {pair.Value} візит(ів)");
+}
