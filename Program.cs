@@ -55,3 +55,53 @@ foreach (var pair in patientsVisits)
 {
     Console.WriteLine($"{pair.Key}: {pair.Value} візит(ів)");
 }
+static List<string> GetDoctorsCostStats(ClinicContext db)
+{
+    var stats = db.Doctors
+        .Select(d => new
+        {
+            d.Name,
+            PaidCosts = db.Appointments
+                .Where(a => a.DoctorId == d.Id && a.Cost != null)
+                .Select(a => a.Cost!.Value)
+                .ToList()
+        })
+        .ToList();
+
+    return stats.Select(x => x.PaidCosts.Count > 0
+        ? $"{x.Name} | сума: {x.PaidCosts.Sum()} | сер: {x.PaidCosts.Average():F2} | мін: {x.PaidCosts.Min()} | макс: {x.PaidCosts.Max()}"
+        : $"{x.Name} | оплачених прийомів немає")
+        .ToList();
+}
+
+var result = GetDoctorsCostStats(db);
+foreach (var line in result)
+{
+    Console.WriteLine(line);
+}
+
+static List<string> AllPeople(ClinicContext db)
+{
+    var allNames = db.Doctors
+        .Select(d => d.Name)
+        .Union(db.Patients.Select(p => p.Name))
+        .ToList();
+
+    return allNames
+        .Select(fullName => new
+        {
+            FullName = fullName,
+            Parts = fullName.Split(' ', StringSplitOptions.RemoveEmptyEntries)
+        })
+        .OrderBy(x => x.Parts.Length > 0 ? x.Parts[0] : "")
+        .ThenBy(x => x.Parts.Length > 1 ? x.Parts[1] : "")
+        .ThenBy(x => x.Parts.Length > 2 ? x.Parts[2] : "")
+        .Select(x => x.FullName)
+        .ToList();
+}
+var allPeople = AllPeople(db);
+Console.WriteLine("лікарі та пацієнти за алфавітом:");
+foreach (var person in allPeople)
+{
+    Console.WriteLine(" - " + person);
+}
