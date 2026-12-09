@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("kr3linq")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+9b6337cc8ec59702e30aa3ec0eb2764f9e4f53ac")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+053523dd9d96f86e08420483168c50bb35fdec34")]
 [assembly: System.Reflection.AssemblyProductAttribute("kr3linq")]
 [assembly: System.Reflection.AssemblyTitleAttribute("kr3linq")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

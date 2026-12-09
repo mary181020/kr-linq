@@ -105,3 +105,94 @@ foreach (var person in allPeople)
 {
     Console.WriteLine(" - " + person);
 }
+
+static List<string> PatientsVisits(ClinicContext db)
+{
+    var data = db.Patients
+        .Select(p => new
+        {
+            p.Name,
+            p.BirthYear,
+            Dates = db.Appointments
+                .Where(a => a.PatientId == p.Id) 
+                .Select(a => a.AppointmentDate)
+                .ToList()
+        })
+        .ToList();
+
+    return data.Select(x => x.Dates.Count > 0
+        ? $"{x.Name} ({x.BirthYear}) | перший: {x.Dates.Min():yyyy-MM-dd HH:mm} | останній: {x.Dates.Max():yyyy-MM-dd HH:mm}"
+        : $"{x.Name} ({x.BirthYear}) | візитів немає")
+        .ToList();
+}
+
+var patientVisits = PatientsVisits(db);
+foreach (var patient in patientVisits)
+{
+    Console.WriteLine(patient);
+}
+
+// Статистика по місяцях
+static List<string> mouthlystats (ClinicContext db)
+{
+    var appointments = db.Appointments
+        .Select(a => new
+        {
+            a.AppointmentDate,
+            a.Cost
+        })
+        .ToList();
+
+    return appointments
+        .GroupBy(a => new { a.AppointmentDate.Year, a.AppointmentDate.Month })
+        .Select(g => new
+        {
+            g.Key.Year,
+            g.Key.Month,
+            AppointmentsCount = g.Count(),
+            TotalCost = g.Sum(x => x.Cost ?? 0m)
+        })
+        .OrderByDescending(x => x.TotalCost)
+        .ThenByDescending(x => x.Year)
+        .ThenByDescending(x => x.Month)
+        .Select(x => $"{x.Year}-{x.Month:D2} | прийомів: {x.AppointmentsCount} | сума: {x.TotalCost}")
+        .ToList();
+}
+
+static List<string> GetPatientsBySpecialtyCombo(
+    ClinicContext db,
+    string therapistSpecialty = "терапевт",
+    string surgeonSpecialty = "хірург",
+    string ophthalmologistSpecialty = "офтальмолог")
+{
+    var visitedSpecialties =
+        from a in db.Appointments
+        join d in db.Doctors on a.DoctorId equals d.Id
+        select new
+        {
+            a.PatientId,
+            d.Specialty
+        };
+
+    var matchingPatientIds = db.Patients
+        .Select(p => p.Id)
+        .Where(pid =>
+            visitedSpecialties.Any(v => v.PatientId == pid && v.Specialty == therapistSpecialty) &&
+            visitedSpecialties.Any(v => v.PatientId == pid && v.Specialty == surgeonSpecialty) &&
+            !visitedSpecialties.Any(v => v.PatientId == pid && v.Specialty == ophthalmologistSpecialty))
+        .ToList();
+
+    return db.Patients
+        .Where(p => matchingPatientIds.Contains(p.Id))
+        .OrderBy(p => p.Name)
+        .ThenBy(p => p.BirthYear)
+        .Select(p => $"{p.Name} ({p.BirthYear})")
+        .ToList();
+}
+
+var comboPatients = GetPatientsBySpecialtyCombo(db);
+Console.WriteLine("Пацієнти (терапевт + хірург, але не офтальмолог):");
+foreach (var p in comboPatients)
+{
+    Console.WriteLine(" - " + p);
+}
